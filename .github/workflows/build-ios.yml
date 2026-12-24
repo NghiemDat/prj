@@ -1,0 +1,95 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'snow-hop-3d.html'
+      - 'ios/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build Snow Hop 3D (iOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Copy web game bundle into iOS project
+        run: |
+          mkdir -p ios/SnowHop3D/web
+          cp snow-hop-3d.html ios/SnowHop3D/web/index.html
+          ls -lh ios/SnowHop3D/web/index.html
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen generate
+          ls -la
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned iOS device app (.ipa)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SnowHop3D.xcodeproj \
+            -scheme SnowHop3D \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/SnowHop3D.app build/ipa/Payload/
+          cd build/ipa
+          zip -r ../../SnowHop3D-unsigned.ipa Payload
+          ls -lh ../../SnowHop3D-unsigned.ipa
+
+      - name: Build iOS Simulator app (.zip)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SnowHop3D.xcodeproj \
+            -scheme SnowHop3D \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+          cd build/sim/Build/Products/Release-iphonesimulator
+          zip -r ../../../../../SnowHop3D-simulator.app.zip SnowHop3D.app
+          ls -lh ../../../../../SnowHop3D-simulator.app.zip
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowHop3D-unsigned-ipa
+          path: ios/SnowHop3D-unsigned.ipa
+          retention-days: 14
+
+      - name: Upload Simulator app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnowHop3D-simulator-app
+          path: ios/SnowHop3D-simulator.app.zip
+          retention-days: 14

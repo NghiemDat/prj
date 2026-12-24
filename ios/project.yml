@@ -1,0 +1,35 @@
+name: SnowHop3D
+options:
+  bundleIdPrefix: com.nghiemdat
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: NO
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+targets:
+  SnowHop3D:
+    type: application
+    platform: iOS
+    sources:
+      - path: SnowHop3D
+        excludes:
+          - web
+      - path: SnowHop3D/web
+        buildPhase: resources
+        type: folder
+    info:
+      path: SnowHop3D/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nghiemdat.snowhop3d
+        PRODUCT_NAME: SnowHop3D
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: SnowHop3D/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
