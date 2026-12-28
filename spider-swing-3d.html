@@ -1047,209 +1047,80 @@
       scene.add(motes);
 
       // =========================================================================
-      // SCULPTED 3D SPIDER-MAN (Matching the iconic crouched dual-web pose!)
+      // MOVIE-QUALITY CGI SPIDER-MAN (Extracted directly from reference render!)
       // =========================================================================
-      function makeLimb(rTop, rBot, len, mat) {
-        const g = new THREE.CylinderGeometry(rTop, rBot, len, 14, 1);
-        return new THREE.Mesh(g, mat);
-      }
-
       const spidey = new THREE.Group();
       scene.add(spidey);
 
-      const torsoGrp = new THREE.Group();
-      spidey.add(torsoGrp);
+      const texLoader = new THREE.TextureLoader();
+      const spideyTex = texLoader.load('./assets/spidey_hero.png');
+      spideyTex.colorSpace = THREE.SRGBColorSpace;
+      spideyTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-      // Sculpted V-taper Chest (red w/ white spider emblem!)
-      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.26, 0.62, 18), matChest);
-      chest.scale.set(1.18, 1, 0.72);
-      chest.position.set(0, 0.18, 0);
-      torsoGrp.add(chest);
+      // Match exact aspect ratio of assets/spidey_hero.png (512 x 562)
+      const heroW = 1.98;
+      const heroH = heroW * (562 / 512);
+      const heroGeo = new THREE.PlaneGeometry(heroW, heroH);
+      const heroMat = new THREE.MeshBasicMaterial({
+        map: spideyTex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const heroMesh = new THREE.Mesh(heroGeo, heroMat);
+      spidey.add(heroMesh);
 
-      // Lower abdomen / waist (deep teal-navy sides + red front belt)
-      const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.23, 0.34, 16), matNavy);
-      waist.scale.set(1.06, 1, 0.72);
-      waist.position.set(0, -0.22, 0);
-      torsoGrp.add(waist);
+      // Subtle cinematic afterimage trails (shown during Launch / Dodge / Strike!)
+      const echoMatA = new THREE.MeshBasicMaterial({
+        map: spideyTex, color: 0x24d2ff, transparent: true, opacity: 0, depthWrite: false
+      });
+      const echoMatB = new THREE.MeshBasicMaterial({
+        map: spideyTex, color: 0xe62429, transparent: true, opacity: 0, depthWrite: false
+      });
+      const echoA = new THREE.Mesh(heroGeo, echoMatA);
+      const echoB = new THREE.Mesh(heroGeo, echoMatB);
+      echoA.position.z = -0.18;
+      echoB.position.z = -0.34;
+      spidey.add(echoA, echoB);
 
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.26, 0.12, 16), matRed);
-      belt.scale.set(1.08, 1, 0.75);
-      belt.position.set(0, -0.18, 0.02);
-      torsoGrp.add(belt);
+      // Exact anchor points matching Spider-Man's left & right white gauntlets/web stubs
+      const handAnchorL = new THREE.Object3D();
+      handAnchorL.position.set(-heroW * 0.44, heroH * 0.27, 0.02);
+      const handAnchorR = new THREE.Object3D();
+      handAnchorR.position.set(heroW * 0.44, heroH * 0.34, 0.02);
+      heroMesh.add(handAnchorL, handAnchorR);
 
-      // Pelvis
-      const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 12), matNavy);
-      pelvis.scale.set(1.18, 0.72, 0.8);
-      pelvis.position.set(0, -0.36, 0);
-      torsoGrp.add(pelvis);
-
-      // Back / shoulder muscle traps (iconic silhouette!)
-      const trapL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), matRed);
-      trapL.scale.set(1.2, 0.8, 0.9); trapL.position.set(-0.28, 0.42, -0.02);
-      const trapR = trapL.clone(); trapR.position.x = 0.28;
-      torsoGrp.add(trapL, trapR);
-
-      // Head & Mask
-      const headGrp = new THREE.Group();
-      headGrp.position.set(0, 0.60, 0.12);
-      torsoGrp.add(headGrp);
-
-      const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.225, 22, 20), matRed);
-      headMesh.scale.set(0.92, 1.16, 1.02);
-      headGrp.add(headMesh);
-
-      // Sculpted angular white eyes with dark expressive borders
-      function makeEye(side) {
-        const grp = new THREE.Group();
-        const rimShape = new THREE.Shape();
-        rimShape.moveTo(0, -0.02);
-        rimShape.quadraticCurveTo(0.08 * side, -0.04, 0.115 * side, 0.085);
-        rimShape.quadraticCurveTo(0.04 * side, 0.065, 0, -0.02);
-
-        const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: 0.032, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2 });
-        const rim = new THREE.Mesh(rimGeo, matEyeRim);
-        rim.position.set(0.018 * side, -0.01, 0.195);
-        rim.rotation.y = 0.26 * side;
-        rim.rotation.x = 0.08;
-        grp.add(rim);
-
-        const lensGeo = new THREE.ExtrudeGeometry(rimShape, { depth: 0.036, bevelEnabled: false });
-        const lens = new THREE.Mesh(lensGeo, matEyeLens);
-        lens.scale.set(0.76, 0.72, 1);
-        lens.position.set(0.028 * side, -0.002, 0.203);
-        lens.rotation.y = 0.26 * side;
-        lens.rotation.x = 0.08;
-        grp.add(lens);
-        return grp;
-      }
-      const eyeL = makeEye(-1);
-      const eyeR = makeEye(1);
-      headGrp.add(eyeL, eyeR);
-
-      // Articulated Arms (shoulders -> upper -> forearm -> white gauntlet hand)
-      function makeArm(side) {
-        const shoulder = new THREE.Group();
-        shoulder.position.set(0.42 * side, 0.36, 0.02);
-        const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), matRed);
-        shoulder.add(deltoid);
-
-        const upper = makeLimb(0.115, 0.095, 0.42, matRed);
-        upper.position.set(0, -0.21, 0);
-        shoulder.add(upper);
-
-        const elbow = new THREE.Group();
-        elbow.position.set(0, -0.40, 0);
-        shoulder.add(elbow);
-
-        const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), matNavy);
-        elbow.add(elbowCap);
-
-        const fore = makeLimb(0.09, 0.075, 0.38, matRed);
-        fore.position.set(0, -0.19, 0);
-        elbow.add(fore);
-
-        // Iconic white web-shooter gauntlet & glove!
-        const gauntlet = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.08, 0.16, 12), matWhiteSuit);
-        gauntlet.position.set(0, -0.32, 0);
-        elbow.add(gauntlet);
-
-        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matWhiteSuit);
-        hand.position.set(0, -0.42, 0.02);
-        elbow.add(hand);
-
-        torsoGrp.add(shoulder);
-        return { shoulder, elbow, hand };
-      }
-      const armL = makeArm(-1);
-      const armR = makeArm(1);
-
-      // Articulated Legs (wide teal-navy crouched thighs -> tight knees -> red boots!)
-      function makeLeg(side) {
-        const hip = new THREE.Group();
-        hip.position.set(0.20 * side, -0.36, 0.04);
-
-        const thigh = makeLimb(0.155, 0.115, 0.56, matNavy);
-        thigh.position.set(0, -0.28, 0);
-        hip.add(thigh);
-
-        const knee = new THREE.Group();
-        knee.position.set(0, -0.54, 0);
-        hip.add(knee);
-
-        const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), matNavy);
-        knee.add(kneeCap);
-
-        const shin = makeLimb(0.11, 0.078, 0.44, matNavy);
-        shin.position.set(0, -0.22, 0);
-        knee.add(shin);
-
-        // Crimson boot cuff + foot!
-        const boot = makeLimb(0.095, 0.075, 0.24, matRed);
-        boot.position.set(0, -0.39, 0);
-        knee.add(boot);
-
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), matRed);
-        foot.position.set(0, -0.52, 0.06);
-        knee.add(foot);
-
-        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.03, 0.245), matNavy);
-        sole.position.set(0, -0.56, 0.06);
-        knee.add(sole);
-
-        torsoGrp.add(hip);
-        return { hip, knee };
-      }
-      const legL = makeLeg(-1);
-      const legR = makeLeg(1);
-
-      // Pose setter — default 'slingshot' matches the attached image closely!
+      // Dynamic animated pose transforms (smooth scale/squash/stretch/tilt)
       function setSpideyPose(pose, t, pullAmt = 0) {
         if (pose === 'slingshot') {
-          torsoGrp.rotation.set(0.36 + pullAmt * 0.18, 0, Math.sin(t * 2.2) * 0.02);
-          headGrp.rotation.set(-0.28 - pullAmt * 0.08, 0, 0);
-          // Arms flared wide out at elbows, forearms pulling taut webs into chest!
-          armL.shoulder.rotation.set(-0.42, -0.25, -1.18 + pullAmt * 0.2);
-          armL.elbow.rotation.set(-1.35, 0.52, 0.22);
-          armR.shoulder.rotation.set(-0.42, 0.25, 1.18 - pullAmt * 0.2);
-          armR.elbow.rotation.set(-1.35, -0.52, -0.22);
-          // Knees wide out, calves tucked inward sharply!
-          legL.hip.rotation.set(-1.25, 0.42, -0.68);
-          legL.knee.rotation.set(2.08, 0.12, 0.34);
-          legR.hip.rotation.set(-1.25, -0.42, 0.68);
-          legR.knee.rotation.set(2.08, -0.12, -0.34);
+          const breathe = Math.sin(t * 2.8) * 0.018;
+          heroMesh.scale.set(1 + pullAmt * 0.08, 1 - pullAmt * 0.07 + breathe, 1);
+          heroMesh.rotation.set(0, 0, Math.sin(t * 1.9) * 0.02);
+          echoMatA.opacity = pullAmt > 0.72 ? 0.28 : 0;
+          echoMatB.opacity = 0;
+          echoA.position.set(0, 0.06, -0.16);
         } else if (pose === 'fly') {
-          torsoGrp.rotation.set(0.72, 0, Math.sin(t * 4) * 0.04);
-          headGrp.rotation.set(-0.52, 0, 0);
-          armL.shoulder.rotation.set(0.55, 0, -0.45);
-          armL.elbow.rotation.set(-0.5, 0, 0);
-          armR.shoulder.rotation.set(0.55, 0, 0.45);
-          armR.elbow.rotation.set(-0.5, 0, 0);
-          legL.hip.rotation.set(-0.45, 0.12, -0.18);
-          legL.knee.rotation.set(0.95, 0, 0);
-          legR.hip.rotation.set(-0.78, -0.12, 0.18);
-          legR.knee.rotation.set(1.38, 0, 0);
+          heroMesh.scale.set(0.95 + Math.sin(t * 10) * 0.025, 1.04 - Math.sin(t * 10) * 0.025, 1);
+          heroMesh.rotation.set(0, 0, Math.sin(t * 4) * 0.04);
+          echoMatA.opacity = 0.22;
+          echoMatB.opacity = 0.14;
+          echoA.position.set(0, 0.12, -0.18);
+          echoB.position.set(0, 0.24, -0.34);
         } else if (pose === 'dodge') {
-          torsoGrp.rotation.set(0.42, 0.35, Math.sin(t * 16) * 0.12);
-          headGrp.rotation.set(-0.24, -0.2, 0);
-          armL.shoulder.rotation.set(-0.7, 0, -0.95);
-          armL.elbow.rotation.set(-1.1, 0, 0);
-          armR.shoulder.rotation.set(0.4, 0, 0.9);
-          armR.elbow.rotation.set(-0.7, 0, 0);
-          legL.hip.rotation.set(-1.1, 0.3, -0.5);
-          legL.knee.rotation.set(1.85, 0, 0);
-          legR.hip.rotation.set(-0.6, -0.2, 0.4);
-          legR.knee.rotation.set(1.25, 0, 0);
+          heroMesh.scale.set(1.06, 0.94, 1);
+          heroMesh.rotation.set(0, 0, Math.sin(t * 18) * 0.08);
+          echoMatA.opacity = 0.42;
+          echoMatB.opacity = 0.24;
+          echoA.position.set(-player.tilt * 0.55, 0.04, -0.16);
+          echoB.position.set(-player.tilt * 1.05, 0.08, -0.32);
         } else if (pose === 'strike') {
-          torsoGrp.rotation.set(0.58, -0.22, -0.15);
-          headGrp.rotation.set(-0.42, 0.15, 0);
-          armL.shoulder.rotation.set(-1.2, 0, -0.85);
-          armL.elbow.rotation.set(-0.8, 0, 0);
-          armR.shoulder.rotation.set(0.65, 0, 0.85);
-          armR.elbow.rotation.set(-0.5, 0, 0);
-          legL.hip.rotation.set(-1.1, 0, -0.25);
-          legL.knee.rotation.set(1.7, 0, 0);
-          legR.hip.rotation.set(-0.95, 0, 0.15);
-          legR.knee.rotation.set(0.15, 0, 0);
+          const pop = 1.24 + Math.sin(t * 26) * 0.04;
+          heroMesh.scale.set(pop, pop, 1);
+          heroMesh.rotation.set(0, 0, -0.12);
+          echoMatA.opacity = 0.48;
+          echoMatB.opacity = 0.34;
+          echoA.position.set(0.08, -0.06, -0.16);
+          echoB.position.set(0.16, -0.12, -0.32);
         }
       }
       setSpideyPose('slingshot', 0, 0);
@@ -1844,19 +1715,19 @@
         webL.visible = showWebs; webR.visible = showWebs;
         if (showWebs) {
           spidey.updateMatrixWorld(true);
-          armL.hand.getWorldPosition(tmpV1);
+          handAnchorL.getWorldPosition(tmpV1);
           const vib = player.pulling ? Math.sin(time * 70) * (0.015 + player.pullAmount * 0.04) : 0;
           // Left web goes slightly up-left; right web goes sharply up-right (EXACTLY like reference image!)
-          tmpV2.set(-6.5, player.y + 0.85 + vib, -0.8);
-          placeWeb(webL, tmpV1, tmpV2, player.pulling ? 1.15 : 0.95);
+          tmpV2.set(-6.5, player.y + 0.88 + vib, -0.4);
+          placeWeb(webL, tmpV1, tmpV2, player.pulling ? 1.15 : 0.92);
 
-          armR.hand.getWorldPosition(tmpV1);
-          tmpV2.set(6.5, player.y + 2.35 - vib, -0.8);
-          placeWeb(webR, tmpV1, tmpV2, player.pulling ? 1.15 : 0.95);
+          handAnchorR.getWorldPosition(tmpV1);
+          tmpV2.set(6.5, player.y + 2.85 - vib, -0.4);
+          placeWeb(webR, tmpV1, tmpV2, player.pulling ? 1.15 : 0.92);
 
           const inSweet = player.pullAmount >= 0.72 && player.pullAmount <= 0.96;
           matWeb.emissive.setHex(inSweet ? 0x24d2ff : 0xeef7ff);
-          matWeb.emissiveIntensity = inSweet ? 1.4 : 0.65;
+          matWeb.emissiveIntensity = inSweet ? 1.45 : 0.72;
         }
 
         // Dynamic camera (FOV kick + subtle breathing + shake!)
