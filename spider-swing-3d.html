@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Web Sling: White Void 3D — Spider-Man Action Story</title>
   <meta name="description" content="Game hành động cốt truyện 3D lấy cảm hứng từ Spider-Man giữa không gian kiến trúc trắng sương mù, sử dụng WebGL Three.js." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d91c26'/%3E%3Cpath d='M9 12c2 1 5 2 6 5-3 0-5-2-6-5zm14 0c-2 1-5 2-6 5 3 0 5-2 6-5z' fill='%23fff'/%3E%3C/svg%3E" />
   <style>
     :root {
       --font-display: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
@@ -646,19 +647,31 @@
       </div>
     </div>
 
+    <div id="model-loader" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:45;padding:7px 14px;border-radius:999px;background:rgba(12,27,44,0.78);color:#fff;font-size:12px;font-weight:700;letter-spacing:0.3px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.22);display:flex;align-items:center;gap:8px;transition:opacity 0.4s ease;pointer-events:none;">
+      <span style="width:12px;height:12px;border:2px solid rgba(255,255,255,0.28);border-top-color:#24d2ff;border-radius:50%;display:inline-block;animation:spinLoader 0.75s linear infinite;"></span>
+      <span id="model-loader-text">Đang tải 3D Spider-Man...</span>
+    </div>
+    <style>@keyframes spinLoader { to { transform: rotate(360deg); } }</style>
+
     <div id="webgl-fallback">Thiết bị hoặc mạng chưa tải được Three.js 3D. Vui lòng kiểm tra kết nối Internet và tải lại trang.</div>
   </div>
 
-  <!-- Three.js 3D Engine -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script>
+  <!-- Three.js 3D Engine (ES Modules with GLTFLoader + RoomEnvironment) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
     (() => {
       'use strict';
-
-      if (!window.THREE) {
-        document.getElementById('webgl-fallback').style.display = 'flex';
-        return;
-      }
 
       // =========================================================================
       // HAPTICS (iOS WKWebView Bridge Compatible)
@@ -914,9 +927,16 @@
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.06;
       glWrap.appendChild(renderer.domElement);
+
+      // Subtle studio environment reflections for crisp suit weave & lens clearcoat
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTex;
+      pmrem.dispose();
 
       function resize() {
         const rect = appEl.getBoundingClientRect();
@@ -1047,83 +1067,448 @@
       scene.add(motes);
 
       // =========================================================================
-      // MOVIE-QUALITY CGI SPIDER-MAN (Extracted directly from reference render!)
+      // RIGGED 3D SPIDER-MAN (Far From Home Upgraded Suit GLB + Smooth Skeletal Rig!)
       // =========================================================================
       const spidey = new THREE.Group();
       scene.add(spidey);
 
-      const texLoader = new THREE.TextureLoader();
-      const spideyTex = texLoader.load('./assets/spidey_hero.png');
-      spideyTex.colorSpace = THREE.SRGBColorSpace;
-      spideyTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const heroPivot = new THREE.Group();
+      spidey.add(heroPivot);
 
-      // Match exact aspect ratio of assets/spidey_hero.png (512 x 562)
-      const heroW = 1.98;
-      const heroH = heroW * (562 / 512);
-      const heroGeo = new THREE.PlaneGeometry(heroW, heroH);
-      const heroMat = new THREE.MeshBasicMaterial({
-        map: spideyTex,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const heroMesh = new THREE.Mesh(heroGeo, heroMat);
-      spidey.add(heroMesh);
-
-      // Subtle cinematic afterimage trails (shown during Launch / Dodge / Strike!)
-      const echoMatA = new THREE.MeshBasicMaterial({
-        map: spideyTex, color: 0x24d2ff, transparent: true, opacity: 0, depthWrite: false
-      });
-      const echoMatB = new THREE.MeshBasicMaterial({
-        map: spideyTex, color: 0xe62429, transparent: true, opacity: 0, depthWrite: false
-      });
-      const echoA = new THREE.Mesh(heroGeo, echoMatA);
-      const echoB = new THREE.Mesh(heroGeo, echoMatB);
-      echoA.position.z = -0.18;
-      echoB.position.z = -0.34;
-      spidey.add(echoA, echoB);
-
-      // Exact anchor points matching Spider-Man's left & right white gauntlets/web stubs
+      // Fallback anchors while GLB streams in (re-parented to real wrist bones on load!)
       const handAnchorL = new THREE.Object3D();
-      handAnchorL.position.set(-heroW * 0.44, heroH * 0.27, 0.02);
+      handAnchorL.position.set(-0.85, 0.58, 0.08);
       const handAnchorR = new THREE.Object3D();
-      handAnchorR.position.set(heroW * 0.44, heroH * 0.34, 0.02);
-      heroMesh.add(handAnchorL, handAnchorR);
+      handAnchorR.position.set(0.85, 0.68, 0.08);
+      heroPivot.add(handAnchorL, handAnchorR);
 
-      // Dynamic animated pose transforms (smooth scale/squash/stretch/tilt)
-      function setSpideyPose(pose, t, pullAmt = 0) {
-        if (pose === 'slingshot') {
-          const breathe = Math.sin(t * 2.8) * 0.018;
-          heroMesh.scale.set(1 + pullAmt * 0.08, 1 - pullAmt * 0.07 + breathe, 1);
-          heroMesh.rotation.set(0, 0, Math.sin(t * 1.9) * 0.02);
-          echoMatA.opacity = pullAmt > 0.72 ? 0.28 : 0;
-          echoMatB.opacity = 0;
-          echoA.position.set(0, 0.06, -0.16);
-        } else if (pose === 'fly') {
-          heroMesh.scale.set(0.95 + Math.sin(t * 10) * 0.025, 1.04 - Math.sin(t * 10) * 0.025, 1);
-          heroMesh.rotation.set(0, 0, Math.sin(t * 4) * 0.04);
-          echoMatA.opacity = 0.22;
-          echoMatB.opacity = 0.14;
-          echoA.position.set(0, 0.12, -0.18);
-          echoB.position.set(0, 0.24, -0.34);
-        } else if (pose === 'dodge') {
-          heroMesh.scale.set(1.06, 0.94, 1);
-          heroMesh.rotation.set(0, 0, Math.sin(t * 18) * 0.08);
-          echoMatA.opacity = 0.42;
-          echoMatB.opacity = 0.24;
-          echoA.position.set(-player.tilt * 0.55, 0.04, -0.16);
-          echoB.position.set(-player.tilt * 1.05, 0.08, -0.32);
-        } else if (pose === 'strike') {
-          const pop = 1.24 + Math.sin(t * 26) * 0.04;
-          heroMesh.scale.set(pop, pop, 1);
-          heroMesh.rotation.set(0, 0, -0.12);
-          echoMatA.opacity = 0.48;
-          echoMatB.opacity = 0.34;
-          echoA.position.set(0.08, -0.06, -0.16);
-          echoB.position.set(0.16, -0.12, -0.32);
-        }
+      // Smooth glow aura pulse for Spider-Sense / Sweet Spot / Launch
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: 0x24d2ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.BackSide
+      });
+      const auraRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.02, 48), auraMat);
+      auraRing.position.set(0, 0, -0.35);
+      spidey.add(auraRing);
+
+      // Loader UI elements
+      const loaderEl = document.getElementById('model-loader');
+      const loaderText = document.getElementById('model-loader-text');
+
+      // Rig state (populated after GLB loads)
+      let rigReady = false;
+      const bones = {};
+      const restLocal = {};
+      const restParentWorldInv = {};
+      const restParentWorld = {};
+      const fingerBonesL = [];
+      const fingerBonesR = [];
+
+      // Scratch math objects (zero allocations per frame!)
+      const _qDelta = new THREE.Quaternion();
+      const _qTarget = new THREE.Quaternion();
+      const _qTmp = new THREE.Quaternion();
+      const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+      function registerBone(key, node) {
+        if (!node) return;
+        bones[key] = node;
+        restLocal[key] = node.quaternion.clone();
+        const pw = new THREE.Quaternion();
+        if (node.parent) node.parent.getWorldQuaternion(pw);
+        restParentWorld[key] = pw;
+        restParentWorldInv[key] = pw.clone().invert();
       }
-      setSpideyPose('slingshot', 0, 0);
+
+      // Apply character-space Euler delta (rx, ry, rz) on top of bone rest pose with smooth slerp!
+      function slerpBone(key, rx, ry, rz, blend) {
+        const b = bones[key];
+        if (!b) return;
+        _euler.set(rx, ry, rz, 'YXZ');
+        _qDelta.setFromEuler(_euler);
+        // Convert character-space rotation into the bone's local space:
+        // qLocal = (qParentRest^-1 * qCharDelta * qParentRest) * qLocalRest
+        _qTmp.copy(restParentWorldInv[key]).multiply(_qDelta).multiply(restParentWorld[key]);
+        _qTarget.copy(_qTmp).multiply(restLocal[key]);
+        b.quaternion.slerp(_qTarget, blend);
+      }
+
+      function slerpBoneObj(entry, rx, ry, rz, blend) {
+        _euler.set(rx, ry, rz, 'YXZ');
+        _qDelta.setFromEuler(_euler);
+        _qTmp.copy(entry.pwi).multiply(_qDelta).multiply(entry.pw);
+        _qTarget.copy(_qTmp).multiply(entry.rl);
+        entry.node.quaternion.slerp(_qTarget, blend);
+      }
+
+      // Character-space smoothed root orientation & offsets
+      const rigState = {
+        yaw: 0,
+        pitch: 0,
+        roll: 0,
+        offsetY: 0,
+        scale: 1,
+        prevLaneX: 0,
+        laneVel: 0,
+      };
+
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.load(
+        './assets/spiderman_ffh.glb',
+        (gltf) => {
+          const model = gltf.scene;
+          const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+          // Upgrade materials for crisp cinema look inside White Void
+          model.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.frustumCulled = false;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of mats) {
+                if (!m) continue;
+                if (m.map) m.map.anisotropy = maxAniso;
+                if (m.normalMap) m.normalMap.anisotropy = maxAniso;
+                m.envMapIntensity = m.name === 'Lens' ? 1.45 : m.name === 'Black' ? 0.95 : 0.72;
+                if (m.name === 'Lens') {
+                  m.roughness = Math.min(m.roughness ?? 0.2, 0.14);
+                }
+                m.needsUpdate = true;
+              }
+            }
+          });
+
+          // Normalize scale & center model vertically at origin
+          model.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          const targetHeight = 2.55;
+          const s = targetHeight / Math.max(0.01, size.y);
+          model.scale.setScalar(s);
+          model.position.set(-center.x * s, -center.y * s, -center.z * s);
+          heroPivot.add(model);
+          heroPivot.updateMatrixWorld(true);
+
+          // Index bones from the 66-joint skeleton (normalize away GLTFLoader-sanitized dots)
+          const byName = {};
+          const normKey = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          model.traverse((node) => {
+            if (node.name) {
+              byName[node.name] = node;
+              byName[normKey(node.name)] = node;
+            }
+          });
+          // Also index directly from skinnedMesh skeletons as a guarantee
+          model.traverse((obj) => {
+            if (obj.isSkinnedMesh && obj.skeleton && obj.skeleton.bones) {
+              for (const b of obj.skeleton.bones) {
+                if (b && b.name) {
+                  byName[b.name] = b;
+                  byName[normKey(b.name)] = b;
+                }
+              }
+            }
+          });
+
+          const boneMap = {
+            root: 'root.x_01',
+            spine1: 'spine_01.x_010',
+            spine2: 'spine_02.x_011',
+            spine3: 'spine_03.x_012',
+            neck: 'neck.x_013',
+            head: 'head.x_014',
+            shoulderL: 'shoulder.l_034',
+            armL: 'arm_stretch.l_035',
+            forearmL: 'forearm_stretch.l_036',
+            handL: 'hand.l_037',
+            shoulderR: 'shoulder.r_015',
+            armR: 'arm_stretch.r_016',
+            forearmR: 'forearm_stretch.r_017',
+            handR: 'hand.r_018',
+            thighL: 'thigh_stretch.l_02',
+            legL: 'leg_stretch.l_03',
+            footL: 'foot.l_04',
+            toesL: 'toes_01.l_05',
+            thighR: 'thigh_stretch.r_06',
+            legR: 'leg_stretch.r_07',
+            footR: 'foot.r_08',
+            toesR: 'toes_01.r_09',
+          };
+          let matchedBones = 0;
+          for (const [k, nm] of Object.entries(boneMap)) {
+            const node = byName[nm] || byName[normKey(nm)];
+            if (node) {
+              registerBone(k, node);
+              matchedBones++;
+            }
+          }
+
+          // Cache finger curl bones for gripping webs & dynamic hand poses
+          const allBoneKeys = Object.keys(byName);
+          const collectFingers = (side, list) => {
+            for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
+              for (let j = 1; j <= 3; j++) {
+                const prefix = normKey(`c_${f}${j}.${side}_`);
+                const matchKey = allBoneKeys.find((k) => normKey(k).startsWith(prefix));
+                if (!matchKey) continue;
+                const node = byName[matchKey];
+                const pw = new THREE.Quaternion();
+                if (node.parent) node.parent.getWorldQuaternion(pw);
+                list.push({ node, finger: f, seg: j, rl: node.quaternion.clone(), pw, pwi: pw.clone().invert() });
+              }
+            }
+          };
+          collectFingers('l', fingerBonesL);
+          collectFingers('r', fingerBonesR);
+          console.log(`[Spidey3D] Loaded! Matched core bones: ${matchedBones}/22, fingers L:${fingerBonesL.length} R:${fingerBonesR.length}`);
+
+          // Attach web anchor points directly to Spider-Man's real 3D wrist bones!
+          if (bones.handL) {
+            bones.handL.add(handAnchorL);
+            handAnchorL.position.set(0, 0.04, 0);
+          }
+          if (bones.handR) {
+            bones.handR.add(handAnchorR);
+            handAnchorR.position.set(0, 0.04, 0);
+          }
+
+          rigReady = true;
+          // Snap immediately to heroic slingshot pose on first frame
+          setSpideyPose('slingshot', 0, 0, 1.0, 'menu');
+
+          if (loaderEl) {
+            loaderText.textContent = 'Spider-Man 3D sẵn sàng!';
+            loaderEl.style.opacity = '0';
+            setTimeout(() => { loaderEl.style.display = 'none'; }, 450);
+          }
+        },
+        (xhr) => {
+          if (loaderText && xhr.total > 0) {
+            const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+            loaderText.textContent = `Đang tải 3D Spider-Man... ${pct}%`;
+          }
+        },
+        (err) => {
+          console.error('Failed to load Spider-Man GLB:', err);
+          if (loaderText) loaderText.textContent = 'Không tải được file 3D GLB';
+        }
+      );
+
+      // Smooth character-space procedural skeletal animation controller
+      function setSpideyPose(pose, t, pullAmt = 0, rawDt = 0.016, curState = 'menu') {
+        const dtBlend = Math.min(0.1, Math.max(0.008, rawDt));
+        const inFlight = curState === 'flight';
+        const inSweet = pullAmt >= 0.72 && pullAmt <= 0.96;
+
+        // Smooth lane velocity for natural banking during flight
+        const curLaneX = player ? player.x : 0;
+        const rawLaneVel = (curLaneX - rigState.prevLaneX) / dtBlend;
+        rigState.prevLaneX = curLaneX;
+        rigState.laneVel += (THREE.MathUtils.clamp(rawLaneVel, -10, 10) - rigState.laneVel) * (1 - Math.exp(-10 * dtBlend));
+
+        // Subtle aura pulse for charged sweet-spot or Spider-Sense dodge
+        const auraTarget = pose === 'dodge' ? 0.34 : pose === 'strike' ? 0.28 : inSweet ? 0.26 : 0;
+        auraMat.opacity += (auraTarget - auraMat.opacity) * (1 - Math.exp(-10 * dtBlend));
+        auraMat.color.setHex(pose === 'strike' ? 0xe62429 : 0x24d2ff);
+        auraRing.scale.setScalar(1 + Math.sin(t * 14) * 0.04 + (pose === 'strike' ? 0.22 : 0));
+
+        if (!rigReady) return;
+
+        // Exponential frame-rate-independent smoothing factors
+        const kPose = 1 - Math.exp(-(pose === 'strike' || pose === 'dodge' ? 16 : 9.5) * dtBlend);
+        const kRoot = 1 - Math.exp(-8.5 * dtBlend);
+
+        let targetYaw = 0;
+        let targetPitch = 0;
+        let targetRoll = 0;
+        let targetOffsetY = 0;
+        let targetScale = 1.0;
+
+        // Subtle breathing & secondary micro-motion
+        const breath = Math.sin(t * 2.6);
+        const breathSlow = Math.sin(t * 1.45);
+        const wind = Math.sin(t * 9.5);
+        const windB = Math.cos(t * 7.8);
+
+        if (pose === 'slingshot') {
+          // Iconic mid-air poised web-hanging pose facing camera, pulling taut as pullAmt grows!
+          const p = THREE.MathUtils.clamp(pullAmt, 0, 1);
+          targetYaw = Math.sin(t * 0.75) * 0.06;
+          targetPitch = 0.06 + p * 0.24;
+          targetRoll = Math.sin(t * 1.2) * 0.035;
+          targetOffsetY = -0.06 - p * 0.14 + breath * 0.025;
+          targetScale = 1.0 + p * 0.03;
+
+          // Spine athletic crouch & breathing
+          slerpBone('spine1', 0.08 + p * 0.16 + breath * 0.015, targetYaw * 0.4, breathSlow * 0.02, kPose);
+          slerpBone('spine2', 0.06 + p * 0.14 + breath * 0.02, -targetYaw * 0.2, 0, kPose);
+          slerpBone('spine3', 0.02 + p * 0.08 + breath * 0.018, 0, 0, kPose);
+          // Head lifts to keep eyes locked forward on horizon
+          slerpBone('neck', -0.08 - p * 0.16, 0, 0, kPose);
+          slerpBone('head', -0.08 - p * 0.18 + breathSlow * 0.02, Math.sin(t * 0.9) * 0.09, -targetRoll * 0.5, kPose);
+
+          // Left & right arms raised out holding taut overhead webs!
+          slerpBone('shoulderL', 0, -0.08, 0.18 + p * 0.12, kPose);
+          slerpBone('armL', -0.18 - p * 0.16, -0.22 - p * 0.18, 0.24 + p * 0.22 + breath * 0.025, kPose);
+          slerpBone('forearmL', -0.06, -0.34 - p * 0.15, 0.14, kPose);
+          slerpBone('handL', 0.1, -0.1, 0.08, kPose);
+
+          slerpBone('shoulderR', 0, 0.08, -0.22 - p * 0.14, kPose);
+          slerpBone('armR', -0.2 - p * 0.18, 0.2 + p * 0.16, -0.36 - p * 0.22 - breath * 0.025, kPose);
+          slerpBone('forearmR', -0.06, 0.3 + p * 0.15, -0.14, kPose);
+          slerpBone('handR', 0.1, 0.1, -0.08, kPose);
+
+          // Dynamic asymmetric Spider-Man mid-air knee tuck!
+          slerpBone('thighL', -0.58 - p * 0.34 + windB * 0.015, 0.12, 0.14, kPose);
+          slerpBone('legL', 0.92 + p * 0.44, 0, 0, kPose);
+          slerpBone('footL', 0.26, 0, 0, kPose);
+          slerpBone('toesL', 0.12, 0, 0, kPose);
+
+          slerpBone('thighR', -0.96 - p * 0.28 - windB * 0.015, -0.14, -0.12, kPose);
+          slerpBone('legR', 1.38 + p * 0.34, 0, 0, kPose);
+          slerpBone('footR', 0.32, 0, 0, kPose);
+          slerpBone('toesR', 0.14, 0, 0, kPose);
+
+          // Curl fingers firmly gripping the webs
+          const grip = 0.62 + p * 0.25;
+          for (const f of fingerBonesL) slerpBoneObj(f, grip * 0.85, 0, -grip * (f.finger === 'thumb' ? 0.35 : 0.95), kPose);
+          for (const f of fingerBonesR) slerpBoneObj(f, grip * 0.85, 0, grip * (f.finger === 'thumb' ? 0.35 : 0.95), kPose);
+        } else if (pose === 'fly') {
+          // Smooth soaring forward dive down the White Void canyon!
+          const bank = THREE.MathUtils.clamp(-rigState.laneVel * 0.085, -0.55, 0.55);
+          targetYaw = inFlight ? Math.PI + bank * 0.22 : 0;
+          targetPitch = inFlight ? 0.92 + wind * 0.03 : 0.36 + wind * 0.04;
+          targetRoll = inFlight ? bank : Math.sin(t * 3.2) * 0.08;
+          targetOffsetY = Math.sin(t * 5.2) * 0.05;
+          targetScale = 1.02;
+
+          // Sleek aerodynamic arch in spine
+          slerpBone('spine1', -0.06 + wind * 0.025, 0, bank * 0.25, kPose);
+          slerpBone('spine2', -0.08 + windB * 0.025, 0, bank * 0.2, kPose);
+          slerpBone('spine3', -0.1, 0, bank * 0.15, kPose);
+          // Head lifts to look down the canyon
+          slerpBone('neck', -0.34, 0, 0, kPose);
+          slerpBone('head', -0.38, -bank * 0.3, -bank * 0.35, kPose);
+
+          // Swept wingsuit/dive arms with subtle wind flutter
+          slerpBone('shoulderL', 0, 0.1, -0.1, kPose);
+          slerpBone('armL', 0.24 + wind * 0.04, 0.34, -0.82 - windB * 0.04, kPose);
+          slerpBone('forearmL', 0.12, -0.25, 0.05, kPose);
+          slerpBone('handL', 0.08, 0, -0.08, kPose);
+
+          slerpBone('shoulderR', 0, -0.1, 0.1, kPose);
+          slerpBone('armR', 0.2 + windB * 0.04, -0.34, 0.82 + wind * 0.04, kPose);
+          slerpBone('forearmR', 0.12, 0.25, -0.05, kPose);
+          slerpBone('handR', 0.08, 0, 0.08, kPose);
+
+          // Trailing athletic legs with asymmetric knee bend
+          slerpBone('thighL', 0.12 + wind * 0.06, 0.06, 0.08, kPose);
+          slerpBone('legL', 0.42 + windB * 0.08, 0, 0, kPose);
+          slerpBone('footL', 0.45, 0, 0, kPose);
+          slerpBone('toesL', 0.18, 0, 0, kPose);
+
+          slerpBone('thighR', -0.28 - windB * 0.06, -0.06, -0.08, kPose);
+          slerpBone('legR', 0.92 + wind * 0.08, 0, 0, kPose);
+          slerpBone('footR', 0.5, 0, 0, kPose);
+          slerpBone('toesR', 0.2, 0, 0, kPose);
+
+          // Open streamlined hands (slight natural curl)
+          for (const f of fingerBonesL) slerpBoneObj(f, 0.18, 0, -0.15, kPose);
+          for (const f of fingerBonesR) slerpBoneObj(f, 0.18, 0, 0.15, kPose);
+        } else if (pose === 'dodge') {
+          // Acrobatic Spider-Sense twist & tuck roll!
+          const dir = player.tilt >= 0 ? 1 : -1;
+          targetYaw = (inFlight ? Math.PI : 0) + dir * 0.65;
+          targetPitch = 0.28;
+          targetRoll = dir * 0.58;
+          targetOffsetY = 0.14;
+          targetScale = 1.04;
+
+          slerpBone('spine1', 0.22, dir * 0.35, -dir * 0.18, kPose);
+          slerpBone('spine2', 0.18, dir * 0.28, 0, kPose);
+          slerpBone('spine3', 0.1, dir * 0.2, 0, kPose);
+          slerpBone('neck', -0.15, -dir * 0.28, 0, kPose);
+          slerpBone('head', -0.2, -dir * 0.32, 0, kPose);
+
+          slerpBone('shoulderL', 0, 0, 0.1, kPose);
+          slerpBone('armL', -0.35, -0.45, -0.25, kPose);
+          slerpBone('forearmL', -0.1, -0.85, 0, kPose);
+          slerpBone('handL', 0.1, 0, 0, kPose);
+
+          slerpBone('shoulderR', 0, 0, -0.1, kPose);
+          slerpBone('armR', 0.25, 0.3, -0.45, kPose);
+          slerpBone('forearmR', -0.1, 0.7, 0, kPose);
+          slerpBone('handR', 0.1, 0, 0, kPose);
+
+          // Tight acrobatic tuck
+          slerpBone('thighL', -1.25, 0.18, 0.18, kPose);
+          slerpBone('legL', 1.75, 0, 0, kPose);
+          slerpBone('footL', 0.38, 0, 0, kPose);
+          slerpBone('thighR', -1.05, -0.15, -0.18, kPose);
+          slerpBone('legR', 1.62, 0, 0, kPose);
+          slerpBone('footR', 0.35, 0, 0, kPose);
+
+          for (const f of fingerBonesL) slerpBoneObj(f, 0.4, 0, -0.4, kPose);
+          for (const f of fingerBonesR) slerpBoneObj(f, 0.4, 0, 0.4, kPose);
+        } else if (pose === 'strike') {
+          // Explosive Web-Strike flying kick pose!
+          targetYaw = (inFlight ? Math.PI : 0) - 0.35;
+          targetPitch = 0.22;
+          targetRoll = -0.26;
+          targetOffsetY = 0.08;
+          targetScale = 1.12;
+
+          slerpBone('spine1', -0.12, -0.35, 0.18, kPose);
+          slerpBone('spine2', -0.08, -0.25, 0.12, kPose);
+          slerpBone('spine3', 0, -0.2, 0, kPose);
+          slerpBone('neck', 0.06, 0.25, 0, kPose);
+          slerpBone('head', 0.08, 0.32, 0.1, kPose);
+
+          // Arms flare back for kick momentum
+          slerpBone('shoulderL', 0, 0, 0.1, kPose);
+          slerpBone('armL', 0.15, -0.5, -0.15, kPose);
+          slerpBone('forearmL', -0.1, -0.65, 0, kPose);
+          slerpBone('shoulderR', 0, 0, -0.1, kPose);
+          slerpBone('armR', 0.38, 0.55, 0.25, kPose);
+          slerpBone('forearmR', 0, 0.35, 0, kPose);
+
+          // Right leg shoots forward in full kick, left knee tucks tight!
+          slerpBone('thighR', -1.35, -0.08, -0.12, kPose);
+          slerpBone('legR', 0.14, 0, 0, kPose);
+          slerpBone('footR', 0.42, 0, 0, kPose);
+
+          slerpBone('thighL', -0.82, 0.2, 0.22, kPose);
+          slerpBone('legL', 1.68, 0, 0, kPose);
+          slerpBone('footL', 0.35, 0, 0, kPose);
+
+          // Classic Spider-Man THWIP fists!
+          for (const f of fingerBonesL) {
+            const isThwip = f.finger === 'index' || f.finger === 'pinky' || f.finger === 'thumb';
+            slerpBoneObj(f, isThwip ? 0.08 : 0.95, 0, isThwip ? 0 : -1.1, kPose);
+          }
+          for (const f of fingerBonesR) {
+            const isThwip = f.finger === 'index' || f.finger === 'pinky' || f.finger === 'thumb';
+            slerpBoneObj(f, isThwip ? 0.08 : 0.95, 0, isThwip ? 0 : 1.1, kPose);
+          }
+        }
+
+        // Smoothly interpolate root yaw (shortest angular path), pitch, roll, offset, scale
+        let dy = targetYaw - rigState.yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        rigState.yaw += dy * kRoot;
+        rigState.pitch += (targetPitch - rigState.pitch) * kRoot;
+        rigState.roll += (targetRoll - rigState.roll) * kRoot;
+        rigState.offsetY += (targetOffsetY - rigState.offsetY) * kRoot;
+        rigState.scale += (targetScale - rigState.scale) * kRoot;
+
+        heroPivot.rotation.order = 'YXZ';
+        heroPivot.rotation.set(rigState.pitch, rigState.yaw, rigState.roll);
+        heroPivot.position.y = rigState.offsetY;
+        heroPivot.scale.setScalar(rigState.scale);
+      }
 
       // Dual 3D Taut White Webs stretching out to left & right tower anchors!
       const webCylGeo = new THREE.CylinderGeometry(0.022, 0.028, 1, 8);
@@ -1708,21 +2093,21 @@
         spidey.position.set(player.x, player.y, state === STATE.BOSS ? 0.6 : 0);
         spidey.rotation.z = player.tilt;
         spidey.visible = !(player.invuln > 0 && Math.floor(time * 18) % 2 === 0);
-        setSpideyPose(player.pose, time, player.pullAmount);
+        setSpideyPose(player.pose, time, player.pullAmount, rawDt, state);
 
         // Dual Taut White Webs (visible during Menu, Story, Slingshot & Boss Shield!)
         const showWebs = (player.pose === 'slingshot' || state === STATE.MENU) && state !== STATE.FLIGHT;
         webL.visible = showWebs; webR.visible = showWebs;
         if (showWebs) {
           spidey.updateMatrixWorld(true);
-          handAnchorL.getWorldPosition(tmpV1);
           const vib = player.pulling ? Math.sin(time * 70) * (0.015 + player.pullAmount * 0.04) : 0;
-          // Left web goes slightly up-left; right web goes sharply up-right (EXACTLY like reference image!)
-          tmpV2.set(-6.5, player.y + 0.88 + vib, -0.4);
+          // Spider-Man faces camera (+Z), so his right hand is on viewer-left (-X) and left hand is on viewer-right (+X)
+          handAnchorR.getWorldPosition(tmpV1);
+          tmpV2.set(-6.5, player.y + 1.95 + vib, -0.4);
           placeWeb(webL, tmpV1, tmpV2, player.pulling ? 1.15 : 0.92);
 
-          handAnchorR.getWorldPosition(tmpV1);
-          tmpV2.set(6.5, player.y + 2.85 - vib, -0.4);
+          handAnchorL.getWorldPosition(tmpV1);
+          tmpV2.set(6.5, player.y + 2.55 - vib, -0.4);
           placeWeb(webR, tmpV1, tmpV2, player.pulling ? 1.15 : 0.92);
 
           const inSweet = player.pullAmount >= 0.72 && player.pullAmount <= 0.96;
